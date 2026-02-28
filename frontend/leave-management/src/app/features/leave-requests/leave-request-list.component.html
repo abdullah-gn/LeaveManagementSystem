@@ -1,0 +1,236 @@
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Leave Requests</h1>
+    <p class="page-subtitle">View and manage all leave requests</p>
+  </div>
+  <button class="btn btn-primary" (click)="openCreateModal()">
+    <svg class="btn-icon" viewBox="0 0 20 20" fill="currentColor">
+      <path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd"/>
+    </svg>
+    New Request
+  </button>
+</div>
+
+<div class="card">
+  @if (loading) {
+    <div class="card-body loading-state">
+      <div class="loading-spinner"></div>
+      <p>Loading leave requests...</p>
+    </div>
+  } @else if (leaveRequests.length === 0) {
+    <div class="empty-state">
+      <div class="empty-icon">📅</div>
+      <h3>No leave requests</h3>
+      <p>Create your first leave request to get started.</p>
+      <button class="btn btn-primary" (click)="openCreateModal()">Create Request</button>
+    </div>
+  } @else {
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Employee</th>
+          <th>Type</th>
+          <th>Period</th>
+          <th>Days</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (request of leaveRequests; track request.id) {
+          <tr>
+            <td>
+              <div class="employee-cell">
+                <div class="avatar">{{ getInitials(request.employeeName) }}</div>
+                <span>{{ request.employeeName }}</span>
+              </div>
+            </td>
+            <td>
+              <span class="type-badge" [attr.data-type]="request.leaveType">
+                {{ getLeaveTypeLabel(request.leaveType) }}
+              </span>
+            </td>
+            <td>
+              <div class="date-range">
+                {{ request.startDate | date:'MMM d' }} → {{ request.endDate | date:'MMM d, yyyy' }}
+              </div>
+            </td>
+            <td>
+              <span class="days-badge">{{ request.totalDays }} day{{ request.totalDays > 1 ? 's' : '' }}</span>
+            </td>
+            <td>
+              <span class="badge" [ngClass]="getStatusClass(request.status)">
+                {{ getLeaveStatusLabel(request.status) }}
+              </span>
+            </td>
+            <td>
+              <div class="actions">
+                <button class="btn btn-secondary btn-sm" (click)="openEditModal(request)" title="Edit">
+                  <svg class="btn-icon-sm" viewBox="0 0 20 20" fill="currentColor">
+                    <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z"/>
+                  </svg>
+                  Edit
+                </button>
+                <button class="btn btn-danger btn-sm" (click)="deleteRequest(request)" title="Delete">
+                  <svg class="btn-icon-sm" viewBox="0 0 20 20" fill="currentColor">
+                    <path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd"/>
+                  </svg>
+                  Delete
+                </button>
+              </div>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+</div>
+
+<!-- Modal -->
+@if (showModal) {
+  <div class="modal-overlay" (click)="closeModal()">
+    <div class="modal" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3 class="modal-title">{{ editingRequest ? 'Edit' : 'New' }} Leave Request</h3>
+        <button class="modal-close" (click)="closeModal()">&times;</button>
+      </div>
+      <form #leaveForm="ngForm" (ngSubmit)="saveRequest(leaveForm)">
+        <div class="modal-body">
+          @if (errorMessage) {
+            <div class="alert alert-error">
+              <svg class="alert-icon" viewBox="0 0 20 20" fill="currentColor">
+                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"/>
+              </svg>
+              {{ errorMessage }}
+            </div>
+          }
+
+          @if (!editingRequest) {
+            <div class="form-group">
+              <label class="form-label" for="employeeId">Employee <span class="required">*</span></label>
+              <select 
+                id="employeeId"
+                class="form-control" 
+                [class.is-invalid]="employeeId.invalid && employeeId.touched"
+                [(ngModel)]="formData.employeeId" 
+                name="employeeId"
+                #employeeId="ngModel"
+                required>
+                <option [ngValue]="0" disabled>Select employee</option>
+                @for (employee of employees; track employee.id) {
+                  <option [ngValue]="employee.id">{{ employee.fullName }} ({{ employee.department }})</option>
+                }
+              </select>
+              @if (employeeId.touched && formData.employeeId === 0) {
+                <div class="form-error">Please select an employee</div>
+              }
+            </div>
+          }
+
+          <div class="form-group">
+            <label class="form-label" for="leaveType">Leave Type <span class="required">*</span></label>
+            <select 
+              id="leaveType"
+              class="form-control" 
+              [(ngModel)]="formData.leaveType" 
+              name="leaveType"
+              required>
+              @for (type of leaveTypes; track type.value) {
+                <option [ngValue]="type.value">{{ type.label }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="startDate">Start Date <span class="required">*</span></label>
+              <input 
+                type="date" 
+                id="startDate"
+                class="form-control" 
+                [class.is-invalid]="startDate.invalid && startDate.touched"
+                [(ngModel)]="formData.startDate" 
+                name="startDate"
+                #startDate="ngModel"
+                required
+                [min]="minDate">
+              @if (startDate.invalid && startDate.touched) {
+                <div class="form-error">Start date is required</div>
+              }
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="endDate">End Date <span class="required">*</span></label>
+              <input 
+                type="date" 
+                id="endDate"
+                class="form-control" 
+                [class.is-invalid]="(endDate.invalid && endDate.touched) || dateError"
+                [(ngModel)]="formData.endDate" 
+                name="endDate"
+                #endDate="ngModel"
+                required
+                [min]="formData.startDate || minDate"
+                (ngModelChange)="validateDates()">
+              @if (endDate.invalid && endDate.touched) {
+                <div class="form-error">End date is required</div>
+              }
+              @if (dateError) {
+                <div class="form-error">{{ dateError }}</div>
+              }
+            </div>
+          </div>
+
+          @if (formData.startDate && formData.endDate && !dateError) {
+            <div class="date-summary">
+              <svg class="summary-icon" viewBox="0 0 20 20" fill="currentColor">
+                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clip-rule="evenodd"/>
+              </svg>
+              Total: <strong>{{ calculateDays() }} day{{ calculateDays() > 1 ? 's' : '' }}</strong>
+            </div>
+          }
+
+          @if (editingRequest) {
+            <div class="form-group">
+              <label class="form-label" for="status">Status <span class="required">*</span></label>
+              <select 
+                id="status"
+                class="form-control" 
+                [(ngModel)]="formData.status" 
+                name="status"
+                required>
+                @for (status of leaveStatuses; track status.value) {
+                  <option [ngValue]="status.value">{{ status.label }}</option>
+                }
+              </select>
+            </div>
+          }
+
+          <div class="form-group">
+            <label class="form-label" for="reason">Reason <span class="optional">(optional)</span></label>
+            <textarea 
+              id="reason"
+              class="form-control" 
+              [class.is-invalid]="reason.invalid && reason.touched"
+              [(ngModel)]="formData.reason" 
+              name="reason"
+              #reason="ngModel"
+              rows="3"
+              maxlength="500"
+              placeholder="Briefly describe the reason for your leave..."></textarea>
+            <div class="char-count">{{ (formData.reason?.length || 0) }}/500</div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" (click)="closeModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary" [disabled]="leaveForm.invalid || saving || !!dateError || (!editingRequest && formData.employeeId === 0)">
+            @if (saving) {
+              <span class="spinner"></span> Saving...
+            } @else {
+              {{ editingRequest ? 'Update' : 'Submit' }} Request
+            }
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}

@@ -1,0 +1,142 @@
+<div class="dashboard-header">
+  <h1 class="page-title">Admin Dashboard</h1>
+  <p class="page-subtitle">Manage leave requests</p>
+</div>
+
+<div class="stats-grid">
+  <div class="stat-card stat-pending">
+    <div class="stat-icon">⏳</div>
+    <div class="stat-content">
+      <span class="stat-value">{{ pendingCount }}</span>
+      <span class="stat-label">Pending</span>
+    </div>
+  </div>
+  <div class="stat-card stat-approved">
+    <div class="stat-icon">✓</div>
+    <div class="stat-content">
+      <span class="stat-value">{{ approvedCount }}</span>
+      <span class="stat-label">Approved</span>
+    </div>
+  </div>
+  <div class="stat-card stat-rejected">
+    <div class="stat-icon">✗</div>
+    <div class="stat-content">
+      <span class="stat-value">{{ rejectedCount }}</span>
+      <span class="stat-label">Rejected</span>
+    </div>
+  </div>
+  <div class="stat-card stat-total">
+    <div class="stat-icon">📋</div>
+    <div class="stat-content">
+      <span class="stat-value">{{ allRequests.length }}</span>
+      <span class="stat-label">Total</span>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">Pending Requests</h2>
+    <span class="badge badge-pending">{{ pendingRequests.length }} awaiting review</span>
+  </div>
+
+  @if (loading) {
+    <div class="card-body">
+      <div class="loading-spinner"></div>
+      <p>Loading requests...</p>
+    </div>
+  } @else if (pendingRequests.length === 0) {
+    <div class="empty-state">
+      <div class="empty-icon">🎉</div>
+      <p>All caught up! No pending requests to review.</p>
+    </div>
+  } @else {
+    <div class="request-list">
+      @for (request of pendingRequests; track request.id) {
+        <div class="request-card">
+          <div class="request-info">
+            <div class="request-employee">
+              <div class="avatar">{{ getInitials(request.employeeName) }}</div>
+              <div class="employee-details">
+                <span class="employee-name">{{ request.employeeName }}</span>
+                <span class="request-type">{{ getLeaveTypeLabel(request.leaveType) }} Leave</span>
+              </div>
+            </div>
+            <div class="request-dates">
+              <div class="date-range">
+                <span class="date">{{ request.startDate | date:'MMM d' }}</span>
+                <span class="date-separator">→</span>
+                <span class="date">{{ request.endDate | date:'MMM d, yyyy' }}</span>
+              </div>
+              <span class="days-count">{{ request.totalDays }} day{{ request.totalDays > 1 ? 's' : '' }}</span>
+            </div>
+            @if (request.reason) {
+              <div class="request-reason">
+                <span class="reason-label">Reason:</span>
+                <span class="reason-text">{{ request.reason }}</span>
+              </div>
+            }
+          </div>
+          <div class="request-actions">
+            <button 
+              class="btn btn-success" 
+              (click)="approveRequest(request)"
+              [disabled]="processing === request.id">
+              @if (processing === request.id) {
+                <span class="spinner"></span>
+              } @else {
+                ✓ Approve
+              }
+            </button>
+            <button 
+              class="btn btn-danger" 
+              (click)="rejectRequest(request)"
+              [disabled]="processing === request.id">
+              @if (processing === request.id) {
+                <span class="spinner"></span>
+              } @else {
+                ✗ Reject
+              }
+            </button>
+          </div>
+        </div>
+      }
+    </div>
+  }
+</div>
+
+<div class="card recent-decisions-card">
+  <div class="card-header">
+    <h2 class="card-title">Recent Decisions</h2>
+  </div>
+  @if (recentDecisions.length === 0) {
+    <div class="empty-state">
+      <p>No recent decisions yet.</p>
+    </div>
+  } @else {
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Employee</th>
+          <th>Type</th>
+          <th>Dates</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (request of recentDecisions; track request.id) {
+          <tr>
+            <td>{{ request.employeeName }}</td>
+            <td>{{ getLeaveTypeLabel(request.leaveType) }}</td>
+            <td>{{ request.startDate | date:'MMM d' }} - {{ request.endDate | date:'MMM d' }}</td>
+            <td>
+              <span class="badge" [ngClass]="getStatusClass(request.status)">
+                {{ getLeaveStatusLabel(request.status) }}
+              </span>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+</div>
